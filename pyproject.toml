@@ -1,0 +1,19 @@
+[project]
+name = "automated-eval-harness"
+version = "0.1.0"
+description = "Automated evaluation and hallucination regression gate"
+requires-python = ">=3.11"
+dependencies = [
+    "openai",
+    "pydantic",
+    "ragas",
+    "deepeval",
+    "pandas",
+    "tabulate",
+    "fastapi",
+    "uvicorn",
+    "python-dotenv",
+    "pytest",
+    "pytest-asyncio",
+    "streamlit",
+]

@@ -1,0 +1,58 @@
+name: Evaluation gate
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Evaluate benchmark
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run --locked python -m src.harness
+      - name: Report an incomplete evaluation
+        if: failure()
+        run: |
+          if [ ! -s summary.md ]; then
+            echo '## Evaluation incomplete' > summary.md
+            echo 'Check the evaluation job logs. No quality verdict is available.' >> summary.md
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-summary
+          path: summary.md
+          if-no-files-found: error
+
+  comment:
+    needs: evaluate
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: evaluation-summary
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs')
+            const body = fs.readFileSync('summary.md', 'utf8')
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: context.issue.number,
+              body
+            })
